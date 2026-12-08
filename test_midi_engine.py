@@ -52,6 +52,20 @@ class MidiEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaisesRegex(ValueError,"velocity"):
                 export_midi(mid,notes,os.path.join(d,"invalid.mid"))
+    def test_export_overlapping_same_pitch_nested_durations(self):
+        mid=mido.MidiFile(type=1,ticks_per_beat=480)
+        tr=mido.MidiTrack();mid.tracks.append(tr)
+        tr.append(mido.Message("note_on",note=64,velocity=90,channel=0,time=0))
+        tr.append(mido.Message("note_on",note=64,velocity=80,channel=0,time=120))
+        tr.append(mido.Message("note_off",note=64,velocity=22,channel=0,time=120))
+        tr.append(mido.Message("note_off",note=64,velocity=11,channel=0,time=120))
+        notes=[dict(track=0,pitch=64,start=0,dur=360,vel=90,channel=0,off_vel=11),
+               dict(track=0,pitch=64,start=120,dur=120,vel=80,channel=0,off_vel=22)]
+        with tempfile.TemporaryDirectory() as d:
+            path=os.path.join(d,"overlap.mid")
+            out=export_midi(mid,notes,path)
+            events=[(m.type,m.note,m.velocity) for m in out.tracks[0] if m.type in ("note_on","note_off")]
+            self.assertEqual(events,[("note_on",64,90),("note_on",64,80),("note_off",64,22),("note_off",64,11)])
     def test_roundtrip_preserves_notes_and_metadata(self):
         mid=self.make_mid();notes,_=parse_midi(mid);optimize_range(notes)
         with tempfile.TemporaryDirectory() as d:
