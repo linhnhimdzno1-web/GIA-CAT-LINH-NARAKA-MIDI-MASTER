@@ -78,3 +78,14 @@ Chay: py -3 -m unittest -v
   xem thong bao va nghe doi chieu truoc khi xuat.
 - Cac bai da nam trong D3-D6 duoc giu nguyen, khong bi day register chi vi muc tieu.
 - Ten san pham: Gia Cat Linh x Naraka MIDI Master.
+
+
+11. AN TOAN XUAT VA DOI CHIEU BAN NHAC
+- Xuat MIDI qua tep tam trong cung thu muc; chi thay the tep dich sau khi
+  doc lai va xac minh du cac su kien note-on/note-off. Neu xac minh that bai,
+  tep dich cu duoc giu nguyen va tep tam duoc don dep.
+- Track dang tat se bi loai khoi ban phat va ban xuat; track van duoc giu lai
+  trong cau truc MIDI de khong lam mat metadata/thu tu track.
+- Co nut phat rieng ban goc, ban toi uu gan nhat va ban dang chinh sua.
+- Nut -12 / +12 dich octave rieng track dang chon; Undo/Redo van ho tro thao tac.
+- Khong tu dong ghi de tep MIDI goc.
