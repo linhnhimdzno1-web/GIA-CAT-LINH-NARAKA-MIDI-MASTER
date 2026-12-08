@@ -1,6 +1,6 @@
 """MIDI parsing, non-destructive octave fitting and verified export."""
 from __future__ import annotations
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Iterable
@@ -215,11 +215,57 @@ def _note_signature(notes):
     return sorted((int(_as_dict(n)["track"]),int(_as_dict(n)["pitch"]),max(0,int(_as_dict(n)["start"])),max(1,int(_as_dict(n)["dur"])),int(_as_dict(n)["vel"]),int(_as_dict(n).get("channel",0)),int(_as_dict(n).get("off_vel",0))) for n in notes)
 
 
+def _note_event_signature(mid):
+    """Return raw note events by track/tick; do not infer note identities."""
+    signature = Counter()
+    for track_index, track in enumerate(mid.tracks):
+        tick = 0
+        for msg in track:
+            tick += int(msg.time)
+            if msg.type == "note_on" and int(msg.velocity) > 0:
+                signature[(track_index, tick, "on", int(msg.channel), int(msg.note), int(msg.velocity))] += 1
+            elif msg.type == "note_off" or (msg.type == "note_on" and int(msg.velocity) == 0):
+                signature[(track_index, tick, "off", int(msg.channel), int(msg.note), int(getattr(msg, "velocity", 0)))] += 1
+    return signature
+
+
+def _expected_note_event_signature(notes, track_indices=None):
+    signature = Counter()
+    allowed = None if track_indices is None else {int(i) for i in track_indices}
+    for note in notes:
+        d = _as_dict(note)
+        track = int(d["track"])
+        if allowed is not None and track not in allowed:
+            continue
+        channel = int(d.get("channel", 0))
+        pitch = int(d["pitch"])
+        velocity = int(d["vel"])
+        start = max(0, int(d["start"]))
+        end = start + max(1, int(d["dur"]))
+        off_velocity = max(0, min(127, int(d.get("off_vel", 0))))
+        signature[(track, start, "on", channel, pitch, velocity)] += 1
+        signature[(track, end, "off", channel, pitch, off_velocity)] += 1
+    return signature
+
+
+def _verify_exported_note_events(check, notes, track_indices=None):
+    actual = _note_event_signature(check)
+    expected = _expected_note_event_signature(notes, track_indices)
+    if actual != expected:
+        missing = sum((expected - actual).values())
+        unexpected = sum((actual - expected).values())
+        raise ValueError(
+            "File MIDI đã được ghi nhưng xác minh sự kiện nốt không khớp "
+            f"(thiếu {missing}, thừa {unexpected}). File cần được kiểm tra trước khi sử dụng."
+        )
+
+
 def export_midi(original: mido.MidiFile, notes, path):
     result=deepcopy(original)
     for ti in range(len(result.tracks)): result.tracks[ti]=_events_for_track(original.tracks[ti],notes,ti)
-    result.save(str(path)); check=mido.MidiFile(str(path)); reparsed,_=parse_midi(check)
-    if _note_signature(reparsed)!=_note_signature(notes): raise ValueError("Kiểm tra sau xuất thất bại: dữ liệu nốt không khớp bản chỉnh sửa.")
+    result.save(str(path))
+    check=mido.MidiFile(str(path))
+    _verify_exported_note_events(check, notes)
     return check
 
 
@@ -238,11 +284,11 @@ def export_track(original: mido.MidiFile, notes, track_index, path):
                 if key not in seen: seen.add(key); global_meta.append((tick,msg))
     result=mido.MidiFile(type=0,ticks_per_beat=original.ticks_per_beat)
     result.tracks.append(_events_for_track(original.tracks[track_index],notes,track_index,global_meta))
-    result.save(str(path)); check=mido.MidiFile(str(path)); reparsed,_=parse_midi(check)
+    result.save(str(path))
+    check=mido.MidiFile(str(path))
     expected=[n for n in notes if int(_as_dict(n)["track"])==track_index]
-    actual_signature=sorted((n.pitch,n.start,n.dur,n.vel,n.channel) for n in reparsed)
-    expected_signature=sorted((int(_as_dict(n)["pitch"]),max(0,int(_as_dict(n)["start"])),max(1,int(_as_dict(n)["dur"])),int(_as_dict(n)["vel"]),int(_as_dict(n).get("channel",0))) for n in expected)
-    if actual_signature!=expected_signature: raise ValueError("Kiểm tra track thất bại: dữ liệu nốt không khớp bản chỉnh sửa.")
+    remapped=[dict(_as_dict(n), track=0) for n in expected]
+    _verify_exported_note_events(check, remapped, track_indices=(0,))
     return check
 
 
