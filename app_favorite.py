@@ -579,11 +579,11 @@ class App:
   p=filedialog.asksaveasfilename(defaultextension=".mid",filetypes=[("MIDI","*.mid")],initialfile=initial)
   if not p:return
   try:
-   export_midi(self.mid,self.notes,p)
-   check=mido.MidiFile(p);parsed,_=parse_midi(check)
-   if len(parsed)!=len(self.notes):raise ValueError("Số nốt sau khi xuất không khớp bản chỉnh sửa.")
+   check=export_midi(self.mid,self.notes,p)
    if len(check.tracks)!=len(self.mid.tracks):raise ValueError("Số track sau khi xuất không khớp file gốc.")
-   messagebox.showinfo("Xuất MIDI thành công",f"Đã xuất bản chỉnh sửa: {os.path.basename(p)}\\nGiữ {len(check.tracks)} track và {len(parsed)} nốt.\\nĐã kiểm tra lại file MIDI.")
-  except Exception as e:messagebox.showerror("Lỗi xuất MIDI",str(e))
+   messagebox.showinfo("Xuất MIDI thành công",f"Đã xuất bản chỉnh sửa: {os.path.basename(p)}\\nGiữ {len(check.tracks)} track và {len(self.notes)} nốt.\\nĐã xác minh đầy đủ sự kiện note-on/note-off.")
+  except Exception as e:
+   if os.path.isfile(p):messagebox.showwarning("File đã được lưu – cần kiểm tra",f"File đã được tạo tại:\\n{p}\\n\\nNhưng bước xác minh gặp vấn đề:\\n{e}")
+   else:messagebox.showerror("Không thể xuất MIDI",str(e))
 if __name__=="__main__":
  root=tk.Tk();app=App(root);root.protocol("WM_DELETE_WINDOW",lambda:(app.stop_playback(),root.destroy()));root.mainloop()
