@@ -4,7 +4,7 @@ name: Build Windows EXE
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master, studio-redesign ]
+    branches: [ main, master, development ]
 
 jobs:
   build:
