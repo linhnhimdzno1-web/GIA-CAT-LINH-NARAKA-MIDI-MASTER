@@ -559,16 +559,12 @@ class App:
    org=f"{pn(min(n['pitch'] for n in orig))}–{pn(max(n['pitch'] for n in orig))}" if orig else "—"
    outside=sum(not (LO<=n["pitch"]<=HI) for n in ns)
    lines.append(f"{i+1}. {name}: {len(ns)} nốt | gốc {org} → hiện tại {rg} | ngoài dải: {outside} | {'TẮT' if i in self.disabled_tracks else 'BẬT'}")
-  lines+=["","Thời lượng được tính theo toàn bộ các mốc thay đổi tempo. Báo cáo so sánh theo thứ tự nốt của MIDI; nếu đã thêm/xóa nốt thì các thống kê dịch cao độ là ước lượng."]
+  lines+=["","Thời lượng được tính theo toàn bộ các mốc thay đổi tempo. Các chỉnh sửa nốt được đối chiếu bằng ID ổn định; nốt thêm/xóa không làm lệch cặp so sánh."]
   if hasattr(self,"report_text"):
    self.report_text.configure(state="normal");self.report_text.delete("1.0","end");self.report_text.insert("1.0","\n".join(lines));self.report_text.configure(state="disabled")
   else:
    win=tk.Toplevel(self.r);win.title("Báo cáo MIDI");win.geometry("650x540");win.configure(bg=self.panel)
    box=tk.Text(win,bg="#0c151d",fg=self.fg,insertbackground="white",relief="flat",wrap="word",font=("Consolas",10));box.pack(fill="both",expand=True,padx=10,pady=10);box.insert("1.0","\n".join(lines));box.configure(state="disabled")
- def _source_stem(self):
-  source=getattr(self,"source_path","")
-  stem=os.path.splitext(os.path.basename(source))[0] if source else "MIDI"
-  return stem or "MIDI"
  def _source_stem(self):
   source=getattr(self,"source_path","")
   stem=os.path.splitext(os.path.basename(source))[0] if source else "MIDI"
@@ -579,11 +575,12 @@ class App:
   p=filedialog.asksaveasfilename(defaultextension=".mid",filetypes=[("MIDI","*.mid")],initialfile=initial)
   if not p:return
   try:
-   check=export_midi(self.mid,self.notes,p)
+   export_notes=self.active_notes()
+   check=export_midi(self.mid,export_notes,p)
    if len(check.tracks)!=len(self.mid.tracks):raise ValueError("Số track sau khi xuất không khớp file gốc.")
-   messagebox.showinfo("Xuất MIDI thành công",f"Đã xuất bản chỉnh sửa: {os.path.basename(p)}\\nGiữ {len(check.tracks)} track và {len(self.notes)} nốt.\\nĐã xác minh đầy đủ sự kiện note-on/note-off.")
+   messagebox.showinfo("Xuất MIDI thành công",f"Đã xuất bản chỉnh sửa: {os.path.basename(p)}\\nGiữ {len(check.tracks)} track và {len(export_notes)} nốt đang bật.\\nĐã xác minh đầy đủ sự kiện note-on/note-off.")
   except Exception as e:
-   if os.path.isfile(p):messagebox.showwarning("File đã được lưu – cần kiểm tra",f"File đã được tạo tại:\\n{p}\\n\\nNhưng bước xác minh gặp vấn đề:\\n{e}")
-   else:messagebox.showerror("Không thể xuất MIDI",str(e))
+   # Export is atomic: a failed validation leaves any existing destination untouched.
+   messagebox.showerror("Không thể xuất MIDI",str(e))
 if __name__=="__main__":
  root=tk.Tk();app=App(root);root.protocol("WM_DELETE_WINDOW",lambda:(app.stop_playback(),root.destroy()));root.mainloop()
