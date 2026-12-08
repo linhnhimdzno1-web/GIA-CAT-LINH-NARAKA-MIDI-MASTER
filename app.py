@@ -18,11 +18,11 @@ NAMES=("C","C#","D","D#","E","F","F#","G","G#","A","A#","B")
 def pn(p): return f"{NAMES[p%12]}{p//12-1}"
 class App:
  def __init__(self,r):
-  self.r=r;r.title("NARAKA MIDI MASTER");r.geometry("1280x780");r.configure(bg="#101923")
+  self.r=r;r.title("Gia Cát Linh × Naraka MIDI Master");r.geometry("1280x780");r.configure(bg="#101923")
   self.mid=None;self.notes=[];self.original_notes=[];self.optimized_notes=None;self.tracknames=[];self.ppq=480;self.zoom=65;self.sel=set();self.undo=[];self.redo=[];self.hidden=set();self.disabled_tracks=set();self.drag=None
   self.panel="#172633";self.fg="#e7f0f5";self.ac="#22b8a5";self.soundfont=None;self.player=None;self.play_temp=None;self.winmm=None;self.speed=tk.StringVar(value="1.0x")
   header=tk.Frame(r,bg="#101923");header.pack(fill="x",padx=16,pady=(10,5))
-  tk.Label(header,text="NARAKA MIDI MASTER",bg="#101923",fg="#f2f6f8",font=("Segoe UI",17,"bold")).pack(side="left")
+  tk.Label(header,text="GIA CÁT LINH × NARAKA MIDI MASTER",bg="#101923",fg="#f2f6f8",font=("Segoe UI",17,"bold")).pack(side="left")
   tk.Label(header,text="  •  MIDI Studio | D3–D6 optimizer",bg="#101923",fg="#91a8b5",font=("Segoe UI",9)).pack(side="left",padx=10)
   top=tk.Frame(r,bg=self.panel);top.pack(fill="x",padx=12,pady=(4,6))
   toolbar=tk.Frame(top,bg=self.panel);toolbar.pack(side="left",fill="x",expand=True)
@@ -345,14 +345,18 @@ class App:
   if ti is None:return
   p=filedialog.asksaveasfilename(defaultextension=".mid",filetypes=[("MIDI","*.mid")],initialfile=f"Track_{ti+1}.mid")
   if not p:return
-  try:export_track(self.mid,self.notes,ti,p);messagebox.showinfo("Xuất track",f"Đã xuất track {ti+1}:\n{p}")
-  except Exception as e:messagebox.showerror("Lỗi xuất track",str(e))
+  try:export_track(self.mid,self.notes,ti,p);messagebox.showinfo("Xuất track",f"Đã xuất và xác minh track {ti+1}:\n{p}")
+  except Exception as e:
+   if os.path.isfile(p):messagebox.showwarning("File đã được lưu – cần kiểm tra",f"File đã được tạo tại:\n{p}\n\nNhưng bước xác minh gặp vấn đề:\n{e}")
+   else:messagebox.showerror("Không thể xuất track",str(e))
  def _export_snapshot(self,notes,filename,title):
   if not self.mid:return
   p=filedialog.asksaveasfilename(defaultextension=".mid",filetypes=[("MIDI","*.mid")],initialfile=filename)
   if not p:return
-  try:export_midi(self.mid,notes,p);messagebox.showinfo(title,"Đã xuất và kiểm tra lại dữ liệu MIDI: "+p)
-  except Exception as e:messagebox.showerror("Lỗi xuất",str(e))
+  try:export_midi(self.mid,notes,p);messagebox.showinfo(title,"Đã xuất và xác minh dữ liệu MIDI thành công:\n"+p)
+  except Exception as e:
+   if os.path.isfile(p):messagebox.showwarning("File đã được lưu – cần kiểm tra",f"File đã được tạo tại:\n{p}\n\nNhưng bước xác minh gặp vấn đề:\n{e}")
+   else:messagebox.showerror("Không thể xuất MIDI",str(e))
  def export_original(self):
   self._export_snapshot(self.original_notes,"NARAKA_original.mid","Xuất bản gốc")
  def export_optimized(self):
