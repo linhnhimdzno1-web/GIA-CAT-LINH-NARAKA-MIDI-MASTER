@@ -144,3 +144,56 @@ class TestMusicAnalysis(unittest.TestCase):
     def test_empty_analysis_is_safe(self):
         from music_analysis import analyze_song
         self.assertEqual(analyze_song([])["key"],"Không xác định")
+
+
+class AtomicExportTests(unittest.TestCase):
+    def make_source(self):
+        mid = mido.MidiFile(type=1, ticks_per_beat=480)
+        track = mido.MidiTrack()
+        mid.tracks.append(track)
+        track.append(mido.MetaMessage("track_name", name="Test", time=0))
+        track.append(mido.Message("note_on", note=60, velocity=90, time=0))
+        track.append(mido.Message("note_off", note=60, velocity=0, time=240))
+        return mid
+
+    def test_failed_verification_does_not_overwrite_existing_full_song(self):
+        from unittest.mock import patch
+        mid = self.make_source()
+        notes, _ = parse_midi(mid)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "protected.mid")
+            with open(path, "wb") as stream:
+                stream.write(b"existing-good-file")
+            with patch("midi_engine._verify_exported_note_events",
+                       side_effect=ValueError("forced verification mismatch")):
+                with self.assertRaisesRegex(ValueError, "forced verification mismatch"):
+                    export_midi(mid, notes, path)
+            with open(path, "rb") as stream:
+                self.assertEqual(stream.read(), b"existing-good-file")
+            self.assertEqual(os.listdir(folder), ["protected.mid"])
+
+    def test_failed_verification_does_not_overwrite_existing_track_export(self):
+        from unittest.mock import patch
+        mid = self.make_source()
+        notes, _ = parse_midi(mid)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "protected-track.mid")
+            with open(path, "wb") as stream:
+                stream.write(b"existing-track-file")
+            with patch("midi_engine._verify_exported_note_events",
+                       side_effect=ValueError("forced verification mismatch")):
+                with self.assertRaisesRegex(ValueError, "forced verification mismatch"):
+                    export_track(mid, notes, 0, path)
+            with open(path, "rb") as stream:
+                self.assertEqual(stream.read(), b"existing-track-file")
+            self.assertEqual(os.listdir(folder), ["protected-track.mid"])
+
+    def test_successful_export_leaves_no_temporary_file(self):
+        mid = self.make_source()
+        notes, _ = parse_midi(mid)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "verified.mid")
+            result = export_midi(mid, notes, path)
+            self.assertTrue(os.path.isfile(path))
+            self.assertEqual(len(parse_midi(result)[0]), len(notes))
+            self.assertEqual(os.listdir(folder), ["verified.mid"])
