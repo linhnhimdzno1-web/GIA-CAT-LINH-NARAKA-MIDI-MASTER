@@ -78,6 +78,7 @@ class App:
   sep=tk.Frame(deck,bg="#2b4351",width=1);sep.pack(side="left",fill="y",pady=10,padx=8)
   transport=tk.Frame(deck,bg=self.panel);transport.pack(side="left",pady=5)
   button(transport,"▶  Bản gốc",self.play_original,"quiet",True).pack(side="left",padx=2)
+  button(transport,"▶  Bản tối ưu",self.play_optimized,"secondary",True).pack(side="left",padx=2)
   button(transport,"▶  Bản chỉnh sửa",self.play_edited,"blue",True).pack(side="left",padx=2)
   button(transport,"■  Dừng",self.stop_playback,"danger",True).pack(side="left",padx=2)
   speedbox=tk.Frame(deck,bg=self.panel);speedbox.pack(side="right",padx=12,pady=8)
@@ -101,6 +102,8 @@ class App:
   trackbuttons=tk.Frame(left,bg=self.panel);trackbuttons.pack(fill="x",padx=8,pady=7)
   button(trackbuttons,"Ẩn / hiện",self.toggle,"secondary",True).pack(side="left",fill="x",expand=True,padx=2)
   button(trackbuttons,"Bật / tắt",self.toggle_enabled,"secondary",True).pack(side="left",fill="x",expand=True,padx=2)
+  button(trackbuttons,"−12",lambda:self.shift(-1),"secondary",True).pack(side="left",fill="x",expand=True,padx=2)
+  button(trackbuttons,"+12",lambda:self.shift(1),"secondary",True).pack(side="left",fill="x",expand=True,padx=2)
   divider=tk.Frame(left,bg="#29404e",height=1);divider.pack(fill="x",padx=12,pady=(5,9))
   tk.Label(left,text="NOTE INSPECTOR",bg=self.panel,fg=self.ac,font=("Segoe UI",9,"bold")).pack(anchor="w",padx=12,pady=(0,7))
   self.vars=[tk.StringVar(value=x) for x in ("60","90","240")]
@@ -458,6 +461,10 @@ class App:
  def play_original(self):
   if not self.mid:messagebox.showinfo("Phát MIDI gốc","Hãy mở file MIDI trước.");return
   self._play_midi(self.mid,edited=False)
+ def play_optimized(self):
+  if not self.mid:messagebox.showinfo("Phát bản tối ưu","Hãy mở file MIDI trước.");return
+  if self.optimized_notes is None:messagebox.showinfo("Phát bản tối ưu","Hãy chạy Tối ưu D3–D6 trước.");return
+  self._play_midi(self.mid,edited=True,notes_override=self.optimized_notes)
  def play_edited(self):
   if not self.mid:messagebox.showinfo("Phát MIDI đã chỉnh sửa","Hãy mở file MIDI trước.");return
   self._play_midi(self.mid,edited=True)
