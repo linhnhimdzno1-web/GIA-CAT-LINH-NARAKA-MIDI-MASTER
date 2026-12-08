@@ -4,6 +4,8 @@ from collections import Counter, defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import Iterable
+import os
+import tempfile
 import mido
 
 LOW, HIGH = 50, 86
@@ -260,13 +262,32 @@ def _verify_exported_note_events(check, notes, track_indices=None):
         )
 
 
+def _save_verified_midi(result: mido.MidiFile, path, notes, track_indices=None):
+    """Write to a sibling temporary file; replace the destination only after verification."""
+    destination = os.path.abspath(os.fspath(path))
+    directory = os.path.dirname(destination) or os.curdir
+    prefix = f".{os.path.basename(destination)}."
+    fd, temporary = tempfile.mkstemp(prefix=prefix, suffix=".tmp.mid", dir=directory)
+    os.close(fd)
+    try:
+        result.save(temporary)
+        check = mido.MidiFile(temporary)
+        _verify_exported_note_events(check, notes, track_indices)
+        # Same-directory replacement is atomic on supported local filesystems.
+        os.replace(temporary, destination)
+        return check
+    except Exception:
+        try:
+            os.remove(temporary)
+        except OSError:
+            pass
+        raise
+
+
 def export_midi(original: mido.MidiFile, notes, path):
     result=deepcopy(original)
     for ti in range(len(result.tracks)): result.tracks[ti]=_events_for_track(original.tracks[ti],notes,ti)
-    result.save(str(path))
-    check=mido.MidiFile(str(path))
-    _verify_exported_note_events(check, notes)
-    return check
+    return _save_verified_midi(result, path, notes)
 
 
 def export_track(original: mido.MidiFile, notes, track_index, path):
@@ -284,12 +305,9 @@ def export_track(original: mido.MidiFile, notes, track_index, path):
                 if key not in seen: seen.add(key); global_meta.append((tick,msg))
     result=mido.MidiFile(type=0,ticks_per_beat=original.ticks_per_beat)
     result.tracks.append(_events_for_track(original.tracks[track_index],notes,track_index,global_meta))
-    result.save(str(path))
-    check=mido.MidiFile(str(path))
     expected=[n for n in notes if int(_as_dict(n)["track"])==track_index]
     remapped=[dict(_as_dict(n), track=0) for n in expected]
-    _verify_exported_note_events(check, remapped, track_indices=(0,))
-    return check
+    return _save_verified_midi(result, path, remapped, track_indices=(0,))
 
 
 def filter_enabled_notes(notes, disabled_tracks=()):
