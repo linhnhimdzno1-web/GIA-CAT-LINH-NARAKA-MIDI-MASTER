@@ -131,7 +131,6 @@ class MidiEngineTests(unittest.TestCase):
 
     def test_tempo_map_duration(self):
         self.assertAlmostEqual(duration_seconds(self.make_mid()),0.59375,places=3)
-if __name__=='__main__':unittest.main()
 class TestMusicAnalysis(unittest.TestCase):
     def test_analysis_returns_advisory_key_roles_and_chords(self):
         from music_analysis import analyze_song
@@ -197,3 +196,6 @@ class AtomicExportTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(path))
             self.assertEqual(len(parse_midi(result)[0]), len(notes))
             self.assertEqual(os.listdir(folder), ["verified.mid"])
+
+if __name__ == '__main__':
+    unittest.main()
